@@ -24,10 +24,7 @@
 <div class="app">
     @include('partials.hod_sidebar')
     <main class="main">
-        <header class="topbar">
-            <div class="search"><input placeholder="Search..."></div>
-            <div class="logout"><form method="POST" action="/logout">@csrf<button type="submit">Logout</button></form></div>
-        </header>
+        <header class="topbar"></header>
 
         <section class="panel">
             <h2>Recent Leave Actions</h2>

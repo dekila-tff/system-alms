@@ -10,6 +10,7 @@ use App\Http\Controllers\MsAdhocController;
 use App\Http\Controllers\HodAdhocController;
 use App\Http\Controllers\AdminLoginController;
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\ChatController;
 use Illuminate\Support\Facades\Auth;
 // Admin Leave Balance Management & Attendance Logs
 Route::prefix('admin')->name('admin.')->group(function () {
@@ -88,6 +89,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/ms-dashboard/recent', [MsDashboardController::class, 'recentList'])->name('ms.recent');
     // MS Dashboard
     Route::get('/ms/adhoc', [MsAdhocController::class, 'index'])->name('ms.adhoc.index');
+
+    // Simple chat page (placeholder view)
+    Route::get('/chat', [ChatController::class, 'index'])->name('chat.index');
+    Route::post('/chat', [ChatController::class, 'send'])->name('chat.send');
+    // AJAX chat endpoints
+    Route::get('/chat/thread/{user}', [ChatController::class, 'thread'])->name('chat.thread');
+    Route::post('/chat/ajax-send', [ChatController::class, 'sendAjax'])->name('chat.send_ajax');
 
     // HoD Dashboard
     Route::get('/hod/adhoc', [HodAdhocController::class, 'index'])->name('hod.adhoc.index');
@@ -187,4 +195,9 @@ Route::get('/_binding/{eid}', function ($eid) {
     $row = \Illuminate\Support\Facades\DB::table('device_bindings')->where('employee_id', $eid)->first();
     return response()->json($row);
 });
+
+// HoD Dashboard
+Route::get('/hod/adhoc', [HodAdhocController::class, 'index'])->name('hod.adhoc.index');
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+
 

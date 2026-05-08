@@ -15,5 +15,21 @@
 /* Quick action buttons appearance */
 .card .btn{padding:10px 12px;border-radius:6px}
 
-/* Keep logout button aligned with the existing Blade form markup */
+/* Logout button variants: topbar (legacy) and sidebar */
 .topbar .logout button{background:#fff;padding:8px 12px;border-radius:6px;border:0;color:var(--orange);font-weight:600;cursor:pointer}
+.sidebar .logout button,
+.sidebar-logout button{
+   display:block;
+   width:100%;
+   background:transparent;
+   color:#cfd8db;
+   padding:12px 16px;
+   border-radius:4px;
+   border:0;
+   font-weight:700;
+   cursor:pointer;
+   text-align:left;
+   text-decoration:none;
+}
+.sidebar-logout{margin-top:18px}
+.sidebar-logout button:hover{background:rgba(255,255,255,0.03);color:#fff}

@@ -24,10 +24,7 @@
 <div class="app">
     @include('partials.hod_sidebar')
     <main class="main">
-        <header class="topbar">
-            <div class="search"><input placeholder="Search..."></div>
-            <div class="logout"><form method="POST" action="/logout">@csrf<button type="submit">Logout</button></form></div>
-        </header>
+        <header class="topbar"></header>
 
         <section class="panel">
             <h2>Pending Leave Requests</h2>
@@ -60,7 +57,7 @@
                                         @csrf
                                         <input type="hidden" name="request_id" value="{{ $req['application_id'] }}">
                                         <button type="submit" name="action" value="Forward" class="btn btn-forward">Forward</button>
-                                        <button type="submit" name="action" value="Reject" class="btn btn-reject">Reject</button>
+                                        <button type="button" class="btn btn-reject" data-request-id="{{ $req['application_id'] }}" onclick="openRejectModal(this)">Reject</button>
                                     </form>
                                 </td>
                             </tr>
@@ -69,6 +66,36 @@
                 </tbody>
             </table></div></div>
         </section>
+            <!-- Reject reason modal -->
+            <div id="rejectModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); align-items:center; justify-content:center; z-index:2000;">
+                <div style="background:#fff; padding:18px; border-radius:8px; width:420px; max-width:95%;">
+                    <h3 style="margin-top:0">Reject Reason</h3>
+                    <form id="rejectForm" method="POST" action="{{ route('hod.dashboard.action', [], false) }}">
+                        @csrf
+                        <input type="hidden" name="request_id" id="modal_request_id" value="">
+                        <input type="hidden" name="action" value="Reject">
+                        <div style="margin-bottom:10px">
+                            <textarea name="reason" id="modal_reason" rows="4" style="width:100%; padding:8px;" placeholder="Enter reason for rejection (optional)"></textarea>
+                        </div>
+                        <div style="text-align:right">
+                            <button type="button" onclick="closeRejectModal()" style="margin-right:8px">Cancel</button>
+                            <button type="submit" class="btn btn-reject">Submit Reject</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <script>
+                function openRejectModal(btn) {
+                    var id = btn.getAttribute('data-request-id');
+                    document.getElementById('modal_request_id').value = id;
+                    document.getElementById('modal_reason').value = '';
+                    document.getElementById('rejectModal').style.display = 'flex';
+                }
+                function closeRejectModal() {
+                    document.getElementById('rejectModal').style.display = 'none';
+                }
+            </script>
     </main>
 </div>
 </body>

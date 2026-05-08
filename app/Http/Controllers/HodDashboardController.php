@@ -6,6 +6,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Models\User;
+use App\Notifications\LeaveStatusChanged;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -373,6 +375,7 @@ class HodDashboardController extends Controller
         $payload = $request->validate([
             'request_id' => ['required', 'integer'],
             'action' => ['required', 'in:Forward,Reject'],
+            'reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $status = $payload['action'] === 'Forward' ? 'forwarded' : 'rejected';
@@ -385,6 +388,11 @@ class HodDashboardController extends Controller
 
         if ($payload['action'] === 'Forward') {
             $update['medical_superintendent_status'] = 'pending';
+        } else {
+            // Rejecting: include HoD reason if provided
+            if (trim((string) ($payload['reason'] ?? '')) !== '') {
+                $update['HoD_reason'] = trim((string) $payload['reason']);
+            }
         }
 
         $updateData = $this->filterColumns('leave_application', $update);
@@ -395,6 +403,66 @@ class HodDashboardController extends Controller
         DB::table('leave_application')
             ->where('application_id', $payload['request_id'])
             ->update($updateData);
+
+        // Send database notification to the applicant if we can resolve their user record
+        try {
+            $leave = DB::table('leave_application')->where('application_id', $payload['request_id'])->select('employee_id', 'leave_type_id', 'application_id', 'HoD_reason', 'medical_superintendent_reason')->first();
+            if ($leave) {
+                $tab = DB::table('tab1')->where('employee_id', $leave->employee_id)->select('employee_id', 'eid', 'employee_name')->first();
+                $userModel = null;
+                // Prefer email lookup when eid looks like an email
+                if ($tab && isset($tab->eid) && str_contains((string) $tab->eid, '@')) {
+                    $userModel = User::where('email', $tab->eid)->first();
+                }
+
+                // Try users.employee_id column if present
+                if (! $userModel) {
+                    try {
+                        $hasEmpCol = \Illuminate\Support\Facades\Schema::hasColumn('users', 'employee_id');
+                    } catch (\Throwable $e) {
+                        $hasEmpCol = false;
+                    }
+                    if ($hasEmpCol) {
+                        $row = \Illuminate\Support\Facades\DB::table('users')->where('employee_id', $leave->employee_id)->first();
+                        if ($row) {
+                            $userModel = User::find($row->id);
+                        }
+                    }
+                }
+
+                // Fallbacks: try email with eid (non-@), user id, then name
+                if (! $userModel && $tab && isset($tab->eid)) {
+                    $userModel = User::where('email', $tab->eid)->first();
+                }
+                if (! $userModel) {
+                    $userModel = User::where('id', $leave->employee_id)->first();
+                }
+                if (! $userModel && $tab && isset($tab->employee_name)) {
+                    $userModel = User::where('name', $tab->employee_name)->first();
+                }
+
+                if ($userModel) {
+                    $payloadNotif = [
+                        'application_id' => $leave->application_id,
+                        'status' => $status,
+                        'acted_by' => 'HoD',
+                        'acted_by_id' => $hodUser['employee_id'],
+                        'reason' => $status === 'rejected' ? ($leave->HoD_reason ?? null) : null,
+                        'created_at' => now()->toDateTimeString(),
+                    ];
+                    try {
+                        \Illuminate\Support\Facades\Log::info('Sending leave notification (HoD)', ['to_user_id' => $userModel->id ?? null, 'application_id' => $leave->application_id, 'status' => $status]);
+                        $userModel->notify(new LeaveStatusChanged($payloadNotif));
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('Failed to send HoD notification', ['error' => $e->getMessage()]);
+                    }
+                } else {
+                    \Illuminate\Support\Facades\Log::warning('No user found to notify for leave', ['employee_id' => $leave->employee_id, 'tab_eid' => $tab->eid ?? null, 'application_id' => $leave->application_id]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // don't block on notification failures
+        }
 
         return redirect(route('hod.dashboard'))->with('message', 'Request processed successfully');
     }

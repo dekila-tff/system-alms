@@ -26,12 +26,7 @@
 <div class="app">
     @include('partials.sidebar')
     <main class="main">
-        <header class="topbar">
-            <div class="search"><input placeholder="Search..." disabled></div>
-            <div class="logout">
-                <form method="POST" action="/logout" style="display:inline;">@csrf<button type="submit">Logout</button></form>
-            </div>
-        </header>
+        <header class="topbar"></header>
 
         <section class="grid" style="grid-template-columns:1fr;">
             <div class="card leave-card">

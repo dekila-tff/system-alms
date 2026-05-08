@@ -35,18 +35,16 @@
             {{-- Reports link removed per request --}}
             <a href="{{ route('admin.settings.index') }}" @class(['active' => ($activeNav ?? '') === 'settings'])>Settings</a>
         </nav>
+        <div class="logout sidebar-logout">
+            <form method="POST" action="{{ route('admin.logout') }}" style="display:inline;">
+                @csrf
+                <button type="submit">Logout</button>
+            </form>
+        </div>
     </aside>
 
     <main class="main">
-        <header class="topbar">
-            <div class="search"><input placeholder="Search..."></div>
-            <div class="logout">
-                <form method="POST" action="{{ route('admin.logout') }}" style="display:inline;">
-                    @csrf
-                    <button type="submit">Logout</button>
-                </form>
-            </div>
-        </header>
+        <header class="topbar"></header>
 
         <section>
             @yield('content')

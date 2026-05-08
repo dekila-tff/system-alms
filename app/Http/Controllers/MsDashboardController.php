@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\Models\User;
+use App\Notifications\LeaveStatusChanged;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -530,6 +532,7 @@ class MsDashboardController extends Controller
             'request_id' => ['nullable', 'integer'],
             'application_id' => ['nullable', 'integer'],
             'action' => ['required', 'string'],
+            'reason' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $applicationId = (int) ($payload['request_id'] ?? $payload['application_id'] ?? 0);
@@ -552,9 +555,16 @@ class MsDashboardController extends Controller
             ->where('application_id', $applicationId)
             ->update($this->filterColumns('leave_application', $update));
 
+        // If rejected and a reason provided, store MS reason
+        if ($newStatus === 'rejected' && trim((string) ($payload['reason'] ?? '')) !== '') {
+            DB::table('leave_application')
+                ->where('application_id', $applicationId)
+                ->update($this->filterColumns('leave_application', ['medical_superintendent_reason' => trim((string) $payload['reason'])]));
+        }
+
         $leave = DB::table('leave_application')
             ->where('application_id', $applicationId)
-            ->select('employee_id', 'leave_type_id', 'from_date')
+            ->select('employee_id', 'leave_type_id', 'from_date', 'HoD_reason', 'medical_superintendent_reason')
             ->first();
 
         if ($leave && Schema::hasTable('leave_balance')) {
@@ -579,6 +589,62 @@ class MsDashboardController extends Controller
                     'used_leave' => DB::raw('LEAST(COALESCE(max_leave_per_year, 0), ' . $approvedDays . ')'),
                 ]);
             }
+        }
+
+        // Notify the applicant about MS decision
+        try {
+            if ($leave) {
+                $tab = DB::table('tab1')->where('employee_id', $leave->employee_id)->select('employee_id','eid','employee_name')->first();
+                $userModel = null;
+                if ($tab && isset($tab->eid) && str_contains((string) $tab->eid, '@')) {
+                    $userModel = User::where('email', $tab->eid)->first();
+                }
+
+                if (! $userModel) {
+                    try {
+                        $hasEmpCol = \Illuminate\Support\Facades\Schema::hasColumn('users', 'employee_id');
+                    } catch (\Throwable $e) {
+                        $hasEmpCol = false;
+                    }
+                    if ($hasEmpCol) {
+                        $row = \Illuminate\Support\Facades\DB::table('users')->where('employee_id', $leave->employee_id)->first();
+                        if ($row) {
+                            $userModel = User::find($row->id);
+                        }
+                    }
+                }
+
+                if (! $userModel && $tab && isset($tab->eid)) {
+                    $userModel = User::where('email', $tab->eid)->first();
+                }
+                if (! $userModel) {
+                    $userModel = User::where('id', $leave->employee_id)->first();
+                }
+                if (! $userModel && $tab && isset($tab->employee_name)) {
+                    $userModel = User::where('name', $tab->employee_name)->first();
+                }
+
+                if ($userModel) {
+                    $payloadNotif = [
+                        'application_id' => $applicationId,
+                        'status' => $newStatus,
+                        'acted_by' => 'MS',
+                        'acted_by_id' => $msUser['employee_id'],
+                        'reason' => $newStatus === 'rejected' ? ($leave->medical_superintendent_reason ?? null) : null,
+                        'created_at' => now()->toDateTimeString(),
+                    ];
+                    try {
+                        \Illuminate\Support\Facades\Log::info('Sending leave notification (MS)', ['to_user_id' => $userModel->id ?? null, 'application_id' => $applicationId, 'status' => $newStatus]);
+                        $userModel->notify(new LeaveStatusChanged($payloadNotif));
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('Failed to send MS notification', ['error' => $e->getMessage()]);
+                    }
+                } else {
+                    \Illuminate\Support\Facades\Log::warning('No user found to notify for leave (MS)', ['employee_id' => $leave->employee_id, 'tab_eid' => $tab->eid ?? null, 'application_id' => $applicationId]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // swallow notification errors
         }
 
         // Prefer returning to the same page the MS was on. If no referrer, fall back to MS dashboard.

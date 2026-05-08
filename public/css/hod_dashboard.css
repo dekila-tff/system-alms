@@ -16,7 +16,7 @@
 }
 body{background:var(--light);margin:0}
 .container{max-width:980px;margin:28px auto;padding:20px}
-header h1{margin:0 0 18px;font-size:24px;color:var(--dark)}
+header h1{margin:-12px 0 18px;font-size:24px;color:var(--dark)}
 .notice{background:#e6ffed;border:1px solid #c6f0d0;padding:10px;margin-bottom:12px;border-radius:4px}
 .cards{display:flex;gap:14px;margin-bottom:18px}
 .card{background:var(--hod-card-bg);flex:1;padding:14px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);text-align:center}
@@ -65,6 +65,26 @@ table thead th{background:transparent;color:var(--dark);font-weight:600}
   table th, table td{font-size:13px}
 }
 .topbar .logout button{background:#fff;padding:8px 12px;border-radius:6px;border:0;color:var(--orange);font-weight:600;cursor:pointer}
+
+/* make logout button look like sidebar menu links */
+.sidebar .sidebar-logout{margin-top:8px}
+.sidebar .sidebar-logout .menu-logout-btn{
+  display:block;
+  width:100%;
+  padding:12px 16px;
+  color:#cfd8db;
+  background:transparent;
+  border:0;
+  text-align:left;
+  text-decoration:none;
+  margin:6px 0;
+  border-radius:4px;
+  cursor:pointer;
+  font-weight:700;
+}
+.sidebar .sidebar-logout .menu-logout-btn:hover{background:rgba(255,255,255,0.03);color:#fff}
+.sidebar .sidebar-logout .menu-logout-btn:focus{outline:none}
+.sidebar .sidebar-logout .menu-logout-btn:active{transform:translateY(1px)}
 
 /* Tile style for quick links */
 .tiles{display:flex;gap:14px;margin-bottom:18px;flex-wrap:wrap}

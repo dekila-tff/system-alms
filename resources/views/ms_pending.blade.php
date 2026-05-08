@@ -12,12 +12,7 @@
     @include('partials.ms_sidebar')
 
     <main class="main">
-        <header class="topbar">
-            <div class="search"><input placeholder="Search..."></div>
-            <div class="logout">
-                <form method="POST" action="/logout" style="display:inline;">@csrf<button type="submit">Logout</button></form>
-            </div>
-        </header>
+        <header class="topbar"></header>
 
         <div class="container">
             <header><h1>Pending Approvals</h1></header>
@@ -52,7 +47,7 @@
                                     <form method="POST" action="{{ route('ms.dashboard.action', [], false) }}" class="inline-form">@csrf
                                         <input type="hidden" name="request_id" value="{{ $req['application_id'] }}">
                                         <button type="submit" name="action" value="approve" class="btn btn-approve">Approve</button>
-                                        <button type="submit" name="action" value="reject" class="btn btn-reject">Reject</button>
+                                        <button type="button" class="btn btn-reject" data-request-id="{{ $req['application_id'] }}" onclick="openMsRejectModal(this)">Reject</button>
                                     </form>
                                 </td>
                             </tr>
@@ -92,7 +87,7 @@
                                     <form method="POST" action="{{ route('ms.dashboard.action', [], false) }}" class="inline-form">@csrf
                                         <input type="hidden" name="application_id" value="{{ $req['application_id'] }}">
                                         <button type="submit" name="action" value="approve" class="btn btn-approve">Approve</button>
-                                        <button type="submit" name="action" value="reject" class="btn btn-reject">Reject</button>
+                                        <button type="button" class="btn btn-reject" data-request-id="{{ $req['application_id'] }}" onclick="openMsRejectModal(this)">Reject</button>
                                     </form>
                                 </td>
                             </tr>
@@ -104,5 +99,35 @@
         </div>
     </main>
 </div>
+        <!-- MS Reject modal -->
+        <div id="msRejectModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); align-items:center; justify-content:center; z-index:2000;">
+            <div style="background:#fff; padding:18px; border-radius:8px; width:420px; max-width:95%;">
+                <h3 style="margin-top:0">Reject Reason</h3>
+                <form id="ms_reject_form" method="POST" action="{{ route('ms.dashboard.action', [], false) }}">
+                    @csrf
+                    <input type="hidden" name="request_id" id="ms_modal_request_id" value="">
+                    <input type="hidden" name="action" value="reject">
+                    <div style="margin-bottom:10px">
+                        <textarea name="reason" id="ms_modal_reason" rows="4" style="width:100%; padding:8px;" placeholder="Enter reason for rejection (optional)"></textarea>
+                    </div>
+                    <div style="text-align:right">
+                        <button type="button" onclick="closeMsRejectModal()" style="margin-right:8px">Cancel</button>
+                        <button type="submit" class="btn btn-reject">Submit Reject</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script>
+            function openMsRejectModal(btn) {
+                var id = btn.getAttribute('data-request-id');
+                document.getElementById('ms_modal_request_id').value = id;
+                document.getElementById('ms_modal_reason').value = '';
+                document.getElementById('msRejectModal').style.display = 'flex';
+            }
+            function closeMsRejectModal() {
+                document.getElementById('msRejectModal').style.display = 'none';
+            }
+        </script>
 </body>
 </html>

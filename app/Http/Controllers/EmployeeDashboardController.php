@@ -210,9 +210,28 @@ class EmployeeDashboardController extends Controller
         $start = Carbon::parse($payload['start_date']);
         $end = Carbon::parse($payload['end_date']);
 
-        $tzNow = now('Asia/Thimphu')->startOfDay();
-        if ($start->lt($tzNow) || $end->lt($tzNow)) {
+        // Current time in the office timezone (use full now for cutoff checks)
+        $tzNowFull = now('Asia/Thimphu');
+        $tzTodayStart = $tzNowFull->copy()->startOfDay();
+
+        // Past-date rejection (dates before today are not allowed)
+        if ($start->lt($tzTodayStart) || $end->lt($tzTodayStart)) {
             return back()->with('flash_error', 'Tour dates cannot be in the past.');
+        }
+
+        // Same-day submission cutoff: if start_date is today, only allow
+        // submissions before or at 08:30 local time. Future start dates are
+        // always allowed.
+        try {
+            if ($start->toDateString() === $tzNowFull->toDateString()) {
+                $cutoff = $tzNowFull->copy()->setTime(8, 30, 0);
+                if ($tzNowFull->greaterThan($cutoff)) {
+                    return back()->with('flash_error', 'Same-day tours must be submitted by 08:30 AM.');
+                }
+            }
+        } catch (\Throwable $e) {
+            // If parsing/comparison fails for any reason, fall back to the
+            // existing behaviour (do not block submission here).
         }
 
         $totalDays = $start->diffInDays($end) + 1;
@@ -826,7 +845,23 @@ class EmployeeDashboardController extends Controller
         $from = Carbon::parse($payload['from_date']);
         $to = Carbon::parse($payload['to_date']);
 
-        $tzNow = now('Asia/Thimphu')->startOfDay();
+        // Current time in the office timezone (use full now for cutoff checks)
+        $tzNowFull = now('Asia/Thimphu');
+        $tzNow = $tzNowFull->copy()->startOfDay();
+
+        // Same-day leave submission cutoff: do not allow submitting a leave
+        // that starts today if the current local time is after 12:00 noon.
+        try {
+            if ($from->toDateString() === $tzNowFull->toDateString()) {
+                $cutoff = $tzNowFull->copy()->setTime(12, 0, 0);
+                if ($tzNowFull->greaterThan($cutoff)) {
+                    return back()->with('flash_error', 'Same-day leave applications must be submitted before 12:00 noon.');
+                }
+            }
+        } catch (\Throwable $e) {
+            // If anything goes wrong with parsing/comparison, fall back to
+            // existing behaviour and allow the request to continue.
+        }
         if ($from->lt($tzNow) || $to->lt($tzNow)) {
             return back()->with('flash_error', 'Leave dates cannot be in the past.');
         }

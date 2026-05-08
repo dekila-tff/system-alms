@@ -117,16 +117,7 @@
             @include('partials.sidebar')
 
             <main class="main">
-                <header class="topbar">
-                    <div class="search"><input placeholder="Search..."></div>
-                    <div class="logout">
-                        <form method="POST" action="/logout" style="display:inline;">
-                            @csrf
-                            <button type="submit"
-                                style="background:#fff;padding:8px 12px;border-radius:6px;border:none;color:var(--orange);font-weight:600;cursor:pointer;">Logout</button>
-                        </form>
-                    </div>
-                </header>
+                <header class="topbar"></header>
 
                 <section class="grid">
                     <div style="grid-column: 1 / -1;">
